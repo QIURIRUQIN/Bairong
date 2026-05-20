@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>信贷分析多智能体系统</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./style.css?v=20260515b" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="logo">✦</div>
+          <div>
+            <div class="title">信贷分析多智能体系统</div>
+            <div class="subtitle">在对话中描述需求，自动完成数据分析与 PPT 生成</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button id="newConvBtn" class="btn small ghost">＋ 新建对话</button>
+          <span class="api-status" id="apiStatus">连接中…</span>
+        </div>
+      </header>
+
+      <main class="layout">
+        <aside class="sidebar">
+          <div class="card">
+            <div class="card-title">
+              <span class="step-num">1</span>选择 Skill
+            </div>
+            <select id="skillSelect"></select>
+            <div class="hint" id="skillHint"></div>
+            <div class="row">
+              <input type="file" id="skillFile" accept=".md" />
+              <button id="uploadSkillBtn" class="btn small ghost">上传</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="step-num">2</span>知识库（RAG）
+            </div>
+            <div class="row">
+              <select id="kbCategory">
+                <option value="policies">监管 policies</option>
+                <option value="business">业务 business</option>
+              </select>
+              <input type="file" id="kbFile" />
+              <button id="uploadKbBtn" class="btn small ghost">入库</button>
+            </div>
+            <div class="kb-list" id="kbList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span class="step-num">3</span>当前对话参数
+            </div>
+            <div id="paramsView" class="params-view">
+              <div class="params-row"><span class="param-key">分析模式</span><span class="param-val" id="pvMode">深度分析</span></div>
+              <div class="params-row"><span class="param-key">主题</span><span class="param-val" id="pvTopic">—</span></div>
+              <div class="params-row"><span class="param-key">受众</span><span class="param-val" id="pvAudience">—</span></div>
+              <div class="params-row"><span class="param-key">时间口径</span><span class="param-val" id="pvTime">—</span></div>
+              <div class="params-row"><span class="param-key">PPT 页数</span><span class="param-val" id="pvSlide">10</span></div>
+              <div class="params-row"><span class="param-key">数据文件</span><span class="param-val" id="pvData">未上传</span></div>
+              <div class="params-row"><span class="param-key">RAG</span><span class="param-val" id="pvRag">是</span></div>
+            </div>
+            <div class="hint">参数会随对话自动更新，也可在对话中修改。</div>
+            <button id="manualStartBtn" class="btn small primary" style="margin-top:10px;width:100%">▶ 立即启动分析</button>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><span class="step-num">4</span>历史对话</div>
+            <div id="convList" class="conv-list"></div>
+          </div>
+        </aside>
+
+        <section class="main">
+          <!-- 聊天面板 -->
+          <div class="card chat-card" id="chatCard">
+            <div class="card-title">
+              <span>对话</span>
+              <span class="status-pill" id="chatStatus">就绪</span>
+            </div>
+            <div id="chatMessages" class="chat-messages">
+              <div class="chat-empty">
+                <div class="chat-empty-illu">💬</div>
+                <div class="chat-empty-title">开始一段分析对话</div>
+                <div class="chat-empty-desc">上传数据后选择分析模式：<br/>
+                  <b>基础分析</b>：按需求出图，结果展示在对话中；<br/>
+                  <b>深度分析</b>：含归因、报告与 PPT。</div>
+                <div class="chat-suggestions">
+                  <div class="suggest-row-label">轻量探索（不写报告、不出 PPT）</div>
+                  <button class="suggest-chip explore" data-text="看下数据">看下数据</button>
+                  <button class="suggest-chip explore" data-text="描述性统计">描述性统计</button>
+                  <button class="suggest-chip explore" data-text="缺失率">缺失率</button>
+                  <button class="suggest-chip explore" data-text="字段角色">字段角色</button>
+                  <button class="suggest-chip explore" data-text="相关性">相关性</button>
+                  <div class="suggest-row-label suggest-row-basic">基础分析示例（需先上传数据）</div>
+                  <button class="suggest-chip basic" data-text="按以下要求分析并出图：(1)各机构风险标识占比 (2)随时间变化 (3)输出图表">机构占比与时序</button>
+                  <div class="suggest-row-label suggest-row-deep">深度分析（图表 + 报告 + PPT）</div>
+                  <button class="suggest-chip" data-text="我想分析 2024Q4 个人消费贷不良率波动，找出主要归因">2024Q4 个人消费贷不良率归因</button>
+                  <button class="suggest-chip" data-text="帮我做一份 2024 全年信用卡逾期趋势的 PPT，受众是管理层">2024 信用卡逾期趋势 PPT</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="chat-input-area">
+              <div class="chat-composer">
+                <textarea id="chatInput" rows="3" placeholder="描述你的数据分析需求…&#10;基础分析：上传数据后描述指标与图表；深度分析：含归因报告与 PPT"></textarea>
+                <div class="chat-toolbar">
+                  <div class="chat-toolbar-left">
+                    <div class="mode-select-wrap" title="选择分析模式">
+                      <select id="analysisModeSelect" class="mode-select" aria-label="分析模式">
+                        <option value="basic">📊 基础分析</option>
+                        <option value="deep" selected>🔬 深度分析</option>
+                      </select>
+                    </div>
+                    <label class="composer-btn" title="上传数据文件 (CSV / Excel)">
+                      <input type="file" id="dataFileInline" accept=".csv,.xlsx,.xls" hidden />
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                      <span>数据</span>
+                    </label>
+                    <label class="composer-btn" title="上传数据字典 (JSON)：字段→中文说明">
+                      <input type="file" id="dictFileInline" accept=".json,application/json" hidden />
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                      <span>字典</span>
+                    </label>
+                    <span class="composer-hint" id="attachInfo">尚未上传数据</span>
+                    <span class="composer-mode-tip" id="composerModeTip">深度：归因 + 报告 + PPT</span>
+                  </div>
+                  <div class="chat-toolbar-right">
+                    <span class="composer-tip">Enter 发送 · Shift+Enter 换行</span>
+                    <button id="sendBtn" class="composer-send" title="发送">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                      <span>发送</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 进度面板 -->
+          <div class="card timeline-card" id="timelineCard" hidden>
+            <div class="card-title">
+              <span>实时进度</span>
+              <span class="status-pill" id="statusPill">运行中</span>
+            </div>
+            <div id="timeline" class="timeline"></div>
+          </div>
+
+          <!-- 结果面板 -->
+          <div class="card result-card" id="resultCard" hidden>
+            <div class="card-title">
+              <span>分析结果</span>
+              <button id="downloadBtn" class="btn small primary" disabled>💾 下载 PPT</button>
+            </div>
+            <div id="resultBody" class="result-body">
+              <nav class="tabs" id="tabs">
+                <button class="tab active" data-tab="charts">📊 图表</button>
+                <button class="tab" data-tab="findings">🔍 核心发现</button>
+                <button class="tab" data-tab="attribution">🧭 归因</button>
+                <button class="tab" data-tab="recommend">💡 建议</button>
+                <button class="tab" data-tab="policy">🏛 政策研究</button>
+                <button class="tab" data-tab="react">🧠 ReAct 推理</button>
+                <button class="tab" data-tab="rag">📚 RAG 命中</button>
+                <button class="tab" data-tab="report">📝 全文</button>
+              </nav>
+              <div class="tab-panels">
+                <div class="tab-panel active" data-panel="charts" id="panelCharts"></div>
+                <div class="tab-panel" data-panel="findings" id="panelFindings"></div>
+                <div class="tab-panel" data-panel="attribution" id="panelAttribution"></div>
+                <div class="tab-panel" data-panel="recommend" id="panelRecommend"></div>
+                <div class="tab-panel" data-panel="policy" id="panelPolicy"></div>
+                <div class="tab-panel" data-panel="react" id="panelReact"></div>
+                <div class="tab-panel" data-panel="rag" id="panelRag"></div>
+                <div class="tab-panel" data-panel="report" id="panelReport"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="lightbox" id="lightbox" hidden style="display: none">
+      <div class="lightbox-content">
+        <img id="lightboxImg" alt="chart preview" />
+        <div class="lightbox-caption" id="lightboxCaption"></div>
+      </div>
+    </div>
+
+    <script src="./app.js?v=20260515b"></script>
+  </body>
+</html>
